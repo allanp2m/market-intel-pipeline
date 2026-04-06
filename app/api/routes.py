@@ -1,0 +1,65 @@
+"""FastAPI route definitions."""
+
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.agents.registry import get_agent, list_agents
+from app.core.database import get_db
+from app.models.insight import Insight
+from app.models.news import News
+from app.schemas.chat import ChatRequest, ChatResponse
+from app.schemas.insight import InsightResponse
+from app.schemas.news import NewsResponse
+
+router = APIRouter()
+
+
+@router.get("/health")
+async def health_check() -> dict:
+    """Health check endpoint."""
+    return {"status": "healthy", "agents": list_agents()}
+
+
+@router.get("/news", response_model=list[NewsResponse])
+async def get_news(
+    category: Optional[str] = Query(None, description="Filter by category"),
+    limit: int = Query(20, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+) -> list[NewsResponse]:
+    """Retrieve processed news articles."""
+    query = select(News).order_by(News.created_at.desc()).limit(limit)
+    if category:
+        query = query.where(News.category == category)
+    result = await db.execute(query)
+    return [NewsResponse.model_validate(row) for row in result.scalars().all()]
+
+
+@router.get("/insights", response_model=list[InsightResponse])
+async def get_insights(
+    insight_type: Optional[str] = Query(None),
+    limit: int = Query(10, ge=1, le=50),
+    db: AsyncSession = Depends(get_db),
+) -> list[InsightResponse]:
+    """Retrieve generated market insights."""
+    query = select(Insight).order_by(Insight.created_at.desc()).limit(limit)
+    if insight_type:
+        query = query.where(Insight.insight_type == insight_type)
+    result = await db.execute(query)
+    return [InsightResponse.model_validate(row) for row in result.scalars().all()]
+
+
+@router.post("/chat", response_model=ChatResponse)
+async def chat(
+    request: ChatRequest,
+    db: AsyncSession = Depends(get_db),
+) -> ChatResponse:
+    """RAG-powered chat endpoint.
+
+    Optionally specify an agent: macro, commodities, equities.
+    """
+    agent = get_agent(request.agent)
+    result = await agent.answer(request.query, db)
+    return ChatResponse(**result)

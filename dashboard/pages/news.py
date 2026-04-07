@@ -38,7 +38,7 @@ def render(api_base: str) -> None:
     for article in articles:
         with st.expander(f"**{article['title']}** — {article.get('source', 'Unknown')}"):
             if article.get("category"):
-                st.badge(article["category"])
+                st.caption(f"📌 {article['category']}")
             if article.get("summary"):
                 st.markdown(f"**Summary:** {article['summary']}")
             st.markdown(article.get("content", "No content available."))

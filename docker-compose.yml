@@ -40,5 +40,14 @@ services:
       - "6379:6379"
     restart: unless-stopped
 
+  dashboard:
+    build: .
+    command: streamlit run dashboard/app.py --server.port=8501 --server.address=0.0.0.0 --server.headless=true
+    ports:
+      - "8501:8501"
+    depends_on:
+      - api
+    restart: unless-stopped
+
 volumes:
   pgdata:

@@ -14,6 +14,7 @@ from app.models.news import News
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.schemas.insight import InsightResponse
 from app.schemas.news import NewsResponse
+from app.services.ingestion_service import get_registry
 
 router = APIRouter()
 
@@ -21,7 +22,7 @@ router = APIRouter()
 @router.get("/health")
 async def health_check() -> dict:
     """Health check endpoint."""
-    return {"status": "healthy", "agents": list_agents()}
+    return {"status": "healthy", "agents": list_agents(), "sources": get_registry().list_sources()}
 
 
 @router.get("/news", response_model=list[NewsResponse])

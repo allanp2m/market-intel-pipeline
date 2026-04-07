@@ -3,6 +3,7 @@
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -63,3 +64,23 @@ async def chat(
     agent = get_agent(request.agent)
     result = await agent.answer(request.query, db)
     return ChatResponse(**result)
+
+
+@router.post("/chat/stream")
+async def chat_stream(
+    request: ChatRequest,
+    db: AsyncSession = Depends(get_db),
+) -> StreamingResponse:
+    """RAG-powered chat with Server-Sent Events streaming.
+
+    Returns an SSE stream with:
+    - event: metadata (sources, agent_used)
+    - data: {content: "..."} chunks
+    - event: done
+    """
+    agent = get_agent(request.agent)
+    return StreamingResponse(
+        agent.answer_stream(request.query, db),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
